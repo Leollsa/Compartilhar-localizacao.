@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1769aa">
+  <title>Compartilhar localização</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f6fa; color: #17212b; }
+    main { width: min(92vw, 520px); box-sizing: border-box; padding: 28px; background: white; border-radius: 18px; box-shadow: 0 8px 32px #17212b18; }
+    h1 { margin-top: 0; font-size: 1.55rem; }
+    p { line-height: 1.55; color: #465463; }
+    button, a.button { display: inline-block; box-sizing: border-box; width: 100%; border: 0; border-radius: 10px; padding: 14px 18px; margin-top: 12px; background: #1769aa; color: white; font: inherit; font-weight: 650; text-align: center; text-decoration: none; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { margin-top: 18px; padding: 14px; background: #f3f6fa; border-radius: 10px; overflow-wrap: anywhere; }
+    .muted { font-size: .9rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Compartilhar minha localização</h1>
+    <p>Ao continuar, seu navegador solicitará permissão para acessar a localização deste aparelho. Sua localização só será exibida nesta página; ela não é enviada automaticamente a terceiros.</p>
+    <button id="locate">Permitir e mostrar minha localização</button>
+    <div id="result" role="status" aria-live="polite" hidden></div>
+    <a id="map" class="button" target="_blank" rel="noopener noreferrer" hidden>Abrir no Google Maps</a>
+    <button id="share" hidden>Compartilhar localização</button>
+    <button id="copy" hidden>Copiar coordenadas</button>
+    <p class="muted">Você pode negar a permissão ou fechar esta página a qualquer momento.</p>
+  </main>
+  <script>
+    const locate = document.getElementById('locate');
+    const result = document.getElementById('result');
+    const map = document.getElementById('map');
+    const share = document.getElementById('share');
+    const copy = document.getElementById('copy');
+    let shareText = '';
+
+    locate.addEventListener('click', () => {
+      if (!('geolocation' in navigator)) {
+        result.hidden = false;
+        result.textContent = 'Este navegador não oferece suporte à localização.';
+        return;
+      }
+      locate.disabled = true;
+      result.hidden = false;
+      result.textContent = 'Aguardando sua permissão e a leitura do GPS…';
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          const accuracy = Math.round(position.coords.accuracy);
+          const mapsUrl = `https://www.google.com/maps?q=${lat},${lon}`;
+          shareText = `Minha localização: ${mapsUrl}\nPrecisão estimada: ${accuracy} metros.`;
+          result.textContent = `Latitude: ${lat}\nLongitude: ${lon}\nPrecisão estimada: ${accuracy} metros.`;
+          map.href = mapsUrl;
+          map.hidden = false;
+          share.hidden = false;
+          copy.hidden = false;
+          locate.disabled = false;
+          locate.textContent = 'Atualizar localização';
+        },
+        (error) => {
+          const messages = {
+            1: 'Permissão negada. Para compartilhar, permita o acesso à localização nas configurações do navegador.',
+            2: 'Não foi possível determinar a localização. Verifique o GPS e tente novamente.',
+            3: 'A solicitação expirou. Tente novamente em um local com melhor sinal.'
+          };
+          result.textContent = messages[error.code] || 'Não foi possível obter a localização.';
+          locate.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    });
+
+    share.addEventListener('click', async () => {
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Minha localização', text: shareText }); }
+        catch (e) { if (e.name !== 'AbortError') result.textContent = 'Não foi possível abrir o compartilhamento.'; }
+      } else {
+        await navigator.clipboard.writeText(shareText);
+        result.textContent = 'Link do Google Maps copiado. Você pode colá-lo em uma mensagem.';
+      }
+    });
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        result.textContent += '\nLink do Google Maps copiado.';
+      } catch {
+        result.textContent += '\nNão foi possível copiar automaticamente. Use o link "Abrir no Google Maps".';
+      }
+    });
+  </script>
+</body>
+</html>
